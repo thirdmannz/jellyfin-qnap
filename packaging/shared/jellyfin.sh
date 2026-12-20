@@ -41,6 +41,9 @@ jellyfin_start(){
   rm -f $QPKG_ROOT/logs/fc-list-[0-9]*.log $QPKG_ROOT/logs/vainfo-[0-9]*.log
   $QPKG_ROOT/fonts/usr/bin/fc-list > $QPKG_ROOT/logs/fc-list-last-start.log
   $QPKG_ROOT/jellyfin-ffmpeg/vainfo > $QPKG_ROOT/logs/vainfo-last-start.log 2>&1
+  # Run from the install dir: App Center starts us from a temp dir it deletes later,
+  # which makes Jellyfin's in-app restart crash (GetCwd fails)
+  cd "$QPKG_ROOT" || return 1
   $QPKG_ROOT/jellyfin/jellyfin --datadir=$QPKG_ROOT/database --cachedir=$QPKG_ROOT/cache --webdir=$QPKG_ROOT/jellyfin/jellyfin-web --configdir=$QPKG_ROOT/conf --logdir=$QPKG_ROOT/logs --ffmpeg=$QPKG_ROOT/jellyfin-ffmpeg/ffmpeg --package-name=pdulvp &
   echo $! > "$PID_FILE"
   echo "$QPKG_NAME is started."
