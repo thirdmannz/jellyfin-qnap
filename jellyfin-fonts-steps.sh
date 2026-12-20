@@ -14,9 +14,8 @@ for file in fc-*; do
   cat >"$file" <<EOL
 #!/bin/bash
 
-CONF=/etc/config/qpkg.conf;
-QPKG_NAME="jellyfin";
-QPKG_ROOT=\`/sbin/getcfg \$QPKG_NAME Install_Path -f \${CONF}\`
+[ -n "\$JELLYFIN_QPKG_ROOT" ] || JELLYFIN_QPKG_ROOT=\`/sbin/getcfg jellyfin Install_Path -f /etc/config/qpkg.conf\`
+QPKG_ROOT=\$JELLYFIN_QPKG_ROOT
 
 export FONTCONFIG_FILE=\$QPKG_ROOT/fonts/etc/fonts/local.conf
 
@@ -26,7 +25,7 @@ PRELOAD=""
 if [ ! -z "\$QPKG_LD_PRELOAD" ]; then
   PRELOAD="--preload \$QPKG_LD_PRELOAD"
 fi
-\$QPKG_ROOT/jellyfin/$LD_LIB --library-path \$QPKG_ROOT/jellyfin\$QPKGS_PATHS \$PRELOAD \$QPKG_ROOT/fonts/usr/bin/${file}2 "\$@"
+exec \$QPKG_ROOT/jellyfin/$LD_LIB --library-path \$QPKG_ROOT/jellyfin\$QPKGS_PATHS \$PRELOAD \$QPKG_ROOT/fonts/usr/bin/${file}2 "\$@"
 EOL
   chmod +x $file
 done

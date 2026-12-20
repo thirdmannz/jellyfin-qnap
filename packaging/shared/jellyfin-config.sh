@@ -1,14 +1,17 @@
 #!/bin/bash
 CONF=/etc/config/qpkg.conf
 QPKG_NAME="jellyfin"
-QPKG_ROOT=`/sbin/getcfg $QPKG_NAME Install_Path -f ${CONF}`
+# Reuse the install path exported by jellyfin.sh so ffmpeg/ffprobe wrappers don't call getcfg on every run
+[ -n "$JELLYFIN_QPKG_ROOT" ] || JELLYFIN_QPKG_ROOT=`/sbin/getcfg $QPKG_NAME Install_Path -f ${CONF}`
+export JELLYFIN_QPKG_ROOT
+QPKG_ROOT=$JELLYFIN_QPKG_ROOT
 CMD_SETCFG="/sbin/setcfg"
 
 set_qpkg_field(){
   qpkg_field=$1
   value=$2
   current_value=`/sbin/getcfg ${QPKG_NAME} ${qpkg_field} -f ${CONF}`
-  [ ! -z "${value}" ] && [ "${current_value}" != "${value}" ] && `${CMD_SETCFG} "${QPKG_NAME}" "${qpkg_field}" "${value}" -f "${CONF}"`
+  [ ! -z "${value}" ] && [ "${current_value}" != "${value}" ] && ${CMD_SETCFG} "${QPKG_NAME}" "${qpkg_field}" "${value}" -f "${CONF}"
 }
 
 get_from_config(){
@@ -107,28 +110,26 @@ jellyfin_server_start() {
   return 0
 }
 
-jellyfin_ffmpeg_start() {
-  ## Look at the config for which VaapiDriver to use from the Jellyfin.Plugin.QnapConfiguration if installed
-  LIBVA_FROM_CONFIG=`[ -f "$QPKG_ROOT/database/plugins/configurations/Jellyfin.Plugin.QnapConfiguration.xml" ] && cat "$QPKG_ROOT/database/plugins/configurations/Jellyfin.Plugin.QnapConfiguration.xml" | grep -E "<VaapiDriver>([^<]+)</VaapiDriver>" | cut -d">" -f2 | cut -d"<" -f1`
-  if [ ! -z "${LIBVA_FROM_CONFIG}" ]; then
-      if [ "$LIBVA_FROM_CONFIG" != "defaultValue" ]; then
-          export LIBVA_DRIVER_NAME_JELLYFIN="$LIBVA_FROM_CONFIG"
-          export LIBVA_DRIVER_NAME="$LIBVA_FROM_CONFIG"
-      fi
+## Use the VaapiDriver chosen in Jellyfin.Plugin.QnapConfiguration, if any.
+## Read with bash builtins only: this runs on every ffmpeg/ffprobe call (library scans spawn thousands).
+load_vaapi_driver() {
+  local xml_file="$QPKG_ROOT/database/plugins/configurations/Jellyfin.Plugin.QnapConfiguration.xml"
+  local xml
+  [ -f "$xml_file" ] || return 0
+  read -r -d '' xml < "$xml_file"
+  if [[ $xml =~ \<VaapiDriver\>([^<]+)\</VaapiDriver\> ]] && [ "${BASH_REMATCH[1]}" != "defaultValue" ]; then
+    export LIBVA_DRIVER_NAME_JELLYFIN="${BASH_REMATCH[1]}"
+    export LIBVA_DRIVER_NAME="${BASH_REMATCH[1]}"
   fi
   return 0
 }
 
+jellyfin_ffmpeg_start() {
+  load_vaapi_driver
+}
+
 jellyfin_ffprobe_start() {
-  ## Look at the config for which VaapiDriver to use from the Jellyfin.Plugin.QnapConfiguration if installed
-  LIBVA_FROM_CONFIG=`[ -f "$QPKG_ROOT/database/plugins/configurations/Jellyfin.Plugin.QnapConfiguration.xml" ] && cat "$QPKG_ROOT/database/plugins/configurations/Jellyfin.Plugin.QnapConfiguration.xml" | grep -E "<VaapiDriver>([^<]+)</VaapiDriver>" | cut -d">" -f2 | cut -d"<" -f1`
-  if [ ! -z "${LIBVA_FROM_CONFIG}" ]; then
-      if [ "$LIBVA_FROM_CONFIG" != "defaultValue" ]; then
-          export LIBVA_DRIVER_NAME_JELLYFIN="$LIBVA_FROM_CONFIG"
-          export LIBVA_DRIVER_NAME="$LIBVA_FROM_CONFIG"
-      fi
-  fi
-  return 0
+  load_vaapi_driver
 }
 
 jellyfin_vainfo_start() {

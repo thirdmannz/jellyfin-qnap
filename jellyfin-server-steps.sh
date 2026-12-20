@@ -12,9 +12,8 @@ esac
 cat >/output/shared/jellyfin/jellyfin <<EOL
 #!/bin/bash
 
-CONF=/etc/config/qpkg.conf;
-QPKG_NAME="jellyfin";
-QPKG_ROOT=\`/sbin/getcfg \$QPKG_NAME Install_Path -f \${CONF}\`
+[ -n "\$JELLYFIN_QPKG_ROOT" ] || JELLYFIN_QPKG_ROOT=\`/sbin/getcfg jellyfin Install_Path -f /etc/config/qpkg.conf\`
+QPKG_ROOT=\$JELLYFIN_QPKG_ROOT
 
 source \$QPKG_ROOT/jellyfin-config.sh
 jellyfin_server_start "\$@"
@@ -27,7 +26,7 @@ fi
 export FONTCONFIG_FILE=\$QPKG_ROOT/fonts/etc/fonts/local.conf
 export PATH=\$QPKG_ROOT/fonts/usr/bin:\$PATH
 
-\$QPKG_ROOT/jellyfin/$LD_LIB --library-path \$QPKG_ROOT/jellyfin:\$QPKG_ROOT/jellyfin-ffmpeg/lib\$QPKGS_PATHS \$PRELOAD \$QPKG_ROOT/jellyfin/jellyfin2 "\$@"
+exec \$QPKG_ROOT/jellyfin/$LD_LIB --library-path \$QPKG_ROOT/jellyfin:\$QPKG_ROOT/jellyfin-ffmpeg/lib\$QPKGS_PATHS \$PRELOAD \$QPKG_ROOT/jellyfin/jellyfin2 "\$@"
 EOL
 
 chmod +x /output/shared/jellyfin/jellyfin

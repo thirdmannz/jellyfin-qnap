@@ -15,9 +15,8 @@ mv /output/shared/jellyfin-ffmpeg/vainfo /output/shared/jellyfin-ffmpeg/vainfo2
 cat >/output/shared/jellyfin-ffmpeg/ffmpeg <<EOL
 #!/bin/bash
 
-CONF=/etc/config/qpkg.conf;
-QPKG_NAME="jellyfin";
-QPKG_ROOT=\`/sbin/getcfg \$QPKG_NAME Install_Path -f \${CONF}\`
+[ -n "\$JELLYFIN_QPKG_ROOT" ] || JELLYFIN_QPKG_ROOT=\`/sbin/getcfg jellyfin Install_Path -f /etc/config/qpkg.conf\`
+QPKG_ROOT=\$JELLYFIN_QPKG_ROOT
 
 source \$QPKG_ROOT/jellyfin-config.sh
 jellyfin_ffmpeg_start "\$@"
@@ -26,15 +25,14 @@ PRELOAD=""
 if [ ! -z "\$QPKG_LD_PRELOAD" ]; then
   PRELOAD="--preload \$QPKG_LD_PRELOAD"
 fi
-\$QPKG_ROOT/jellyfin/$LD_LIB --library-path \$QPKG_ROOT/jellyfin-ffmpeg/lib:\$QPKG_ROOT/jellyfin\$QPKGS_PATHS \$PRELOAD \$QPKG_ROOT/jellyfin-ffmpeg/ffmpeg2 "\$@"
+exec \$QPKG_ROOT/jellyfin/$LD_LIB --library-path \$QPKG_ROOT/jellyfin-ffmpeg/lib:\$QPKG_ROOT/jellyfin\$QPKGS_PATHS \$PRELOAD \$QPKG_ROOT/jellyfin-ffmpeg/ffmpeg2 "\$@"
 EOL
 
 cat >/output/shared/jellyfin-ffmpeg/ffprobe <<EOL
 #!/bin/bash
 
-CONF=/etc/config/qpkg.conf;
-QPKG_NAME="jellyfin";
-QPKG_ROOT=\`/sbin/getcfg \$QPKG_NAME Install_Path -f \${CONF}\`
+[ -n "\$JELLYFIN_QPKG_ROOT" ] || JELLYFIN_QPKG_ROOT=\`/sbin/getcfg jellyfin Install_Path -f /etc/config/qpkg.conf\`
+QPKG_ROOT=\$JELLYFIN_QPKG_ROOT
 
 source \$QPKG_ROOT/jellyfin-config.sh
 jellyfin_ffprobe_start "\$@"
@@ -47,15 +45,14 @@ fi
 export FONTCONFIG_FILE=\$QPKG_ROOT/fonts/etc/fonts/local.conf
 export PATH=\$QPKG_ROOT/fonts/usr/bin:\$PATH
 
-\$QPKG_ROOT/jellyfin/$LD_LIB --library-path \$QPKG_ROOT/jellyfin-ffmpeg/lib:\$QPKG_ROOT/jellyfin\$QPKGS_PATHS \$PRELOAD \$QPKG_ROOT/jellyfin-ffmpeg/ffprobe2 "\$@"
+exec \$QPKG_ROOT/jellyfin/$LD_LIB --library-path \$QPKG_ROOT/jellyfin-ffmpeg/lib:\$QPKG_ROOT/jellyfin\$QPKGS_PATHS \$PRELOAD \$QPKG_ROOT/jellyfin-ffmpeg/ffprobe2 "\$@"
 EOL
 
 cat >/output/shared/jellyfin-ffmpeg/vainfo <<EOL
 #!/bin/bash
 
-CONF=/etc/config/qpkg.conf;
-QPKG_NAME="jellyfin";
-QPKG_ROOT=\`/sbin/getcfg \$QPKG_NAME Install_Path -f \${CONF}\`
+[ -n "\$JELLYFIN_QPKG_ROOT" ] || JELLYFIN_QPKG_ROOT=\`/sbin/getcfg jellyfin Install_Path -f /etc/config/qpkg.conf\`
+QPKG_ROOT=\$JELLYFIN_QPKG_ROOT
 
 source \$QPKG_ROOT/jellyfin-config.sh
 jellyfin_vainfo_start "\$@"
@@ -65,7 +62,7 @@ if [ ! -z "\$QPKG_LD_PRELOAD" ]; then
   PRELOAD="--preload \$QPKG_LD_PRELOAD"
 fi
 if [ -f \$QPKG_ROOT/jellyfin-ffmpeg/vainfo2 ]; then
-  \$QPKG_ROOT/jellyfin/$LD_LIB --library-path \$QPKG_ROOT/jellyfin-ffmpeg/lib:\$QPKG_ROOT/jellyfin\$QPKGS_PATHS \$PRELOAD \$QPKG_ROOT/jellyfin-ffmpeg/vainfo2 "\$@"
+  exec \$QPKG_ROOT/jellyfin/$LD_LIB --library-path \$QPKG_ROOT/jellyfin-ffmpeg/lib:\$QPKG_ROOT/jellyfin\$QPKGS_PATHS \$PRELOAD \$QPKG_ROOT/jellyfin-ffmpeg/vainfo2 "\$@"
 fi
 
 EOL

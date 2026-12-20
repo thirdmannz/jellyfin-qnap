@@ -1,5 +1,11 @@
 #!/bin/bash
 
+# Only allocate a TTY when there is one (allows non-interactive builds)
+TTY=""
+[ -t 0 ] && TTY="-it"
+# Targets to build, e.g. TARGETS="amd64" ./make-on-docker.sh
+TARGETS=${TARGETS:-"amd64 arm64 opencl"}
+
 docker build -t net1 . -f Dockerfile-net
 docker build -t jellyfin-info . -f Dockerfile-jellyfin-info
 docker build -t qbuild1 . -f Dockerfile-qbuild
@@ -11,7 +17,7 @@ if [ 1 == 2 ]; then
   mkdir -p $(pwd)/tests/test/build
   cp -r packaging/* $(pwd)/tests/test
 
-  docker run --rm -it \
+  docker run --rm $TTY \
     -v "$(pwd):/mnt/shared" \
     -v "$(pwd)/tests/test:/test" \
     qbuild.test \
@@ -21,17 +27,17 @@ fi
 get_env_var() {
   local container=$1
   local var_name=$2
-  docker run --rm -it "$container" bash -c "/jellyfin-info.sh; source /.env; echo \$$var_name" | tr -d '\r' | tr -d '\n'
+  docker run --rm $TTY "$container" bash -c "/jellyfin-info.sh; source /.env; echo \$$var_name" | tr -d '\r' | tr -d '\n'
 }
 
 list_env() {
   local container=$1
-  docker run --rm -it "$container" bash -c "/jellyfin-info.sh; cat /.env"
+  docker run --rm $TTY "$container" bash -c "/jellyfin-info.sh; cat /.env"
 }
 
 list_qbuildenv() {
   local container=$1
-  docker run --rm -it "$container" bash -c "/qbuild-info.sh; cat /.env"
+  docker run --rm $TTY "$container" bash -c "/qbuild-info.sh; cat /.env"
 }
 
 create_volume() {
@@ -49,7 +55,7 @@ create_volume() {
   else
     echo "Volume $volume_name does not exist, skipping deletion."
   fi
-  docker volume create $VOLUME
+  docker volume create "$volume_name"
 }
 
 initialize_output_folder() {
@@ -61,7 +67,7 @@ initialize_output_folder() {
 VOLUME_PLUGINS="jellyfin-plugins"
 create_volume "$VOLUME_PLUGINS"
 
-docker run --rm -it \
+docker run --rm $TTY \
   -v "$(pwd)/plugins:/plugins" \
   -v $VOLUME_PLUGINS:/output \
   net1 \
@@ -95,7 +101,7 @@ process() {
   echo
 
   docker build -t builder1 . -f Dockerfile-builder
-  docker run --rm -it \
+  docker run --rm $TTY \
     -v $VOLUME_JELLYFIN:/source/jellyfin \
     -v $VOLUME_ETC:/source/etc \
     -v $VOLUME_USR:/source/usr \
@@ -104,7 +110,7 @@ process() {
     builder1 \
     bash -c "/copy.sh && /jellyfin-ffmpeg-steps.sh $ARCH && /jellyfin-server-steps.sh $ARCH && /jellyfin-fonts-steps.sh $ARCH"
 
-  docker run --rm -it \
+  docker run --rm $TTY \
     -v $VOLUME_OUTPUT:/output \
     -v "$(pwd)/build:/builds" \
     qbuild1 \
@@ -140,7 +146,7 @@ process_opencl() {
   echo
 
   docker build -t builder1 . -f Dockerfile-builder
-  docker run --rm -it \
+  docker run --rm $TTY \
     -v $VOLUME_JELLYFIN:/source/jellyfin \
     -v $VOLUME_ETC:/source/etc \
     -v $VOLUME_USR:/source/usr \
@@ -148,7 +154,7 @@ process_opencl() {
     builder1 \
     bash -c "/copy-opencl.sh"
 
-  docker run --rm -it \
+  docker run --rm $TTY \
     -v $VOLUME_OUTPUT:/output \
     -v "$(pwd)/build:/builds" \
     qbuild1 \
@@ -168,9 +174,9 @@ echo CURRENT_VERSION=$CURRENT_VERSION
 echo NEXT_VERSION=$NEXT_VERSION
 echo QPKG_VER=$QPKG_VER
 
-process "amd64" $QPKG_VER
-process "arm64" $QPKG_VER
-process_opencl "amd64" $QPKG_VER
+[[ " $TARGETS " == *" amd64 "* ]] && process "amd64" $QPKG_VER
+[[ " $TARGETS " == *" arm64 "* ]] && process "arm64" $QPKG_VER
+[[ " $TARGETS " == *" opencl "* ]] && process_opencl "amd64" $QPKG_VER
 
 json=$(cat package.json | jq ".version = \"$NEXT_VERSION\"")
 json=$(echo $json | jq ".qpkg_ver = \"$QPKG_VER\"")
